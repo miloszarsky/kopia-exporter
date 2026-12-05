@@ -15,8 +15,10 @@ FROM python:3.12-slim
 LABEL maintainer="kopia-exporter"
 LABEL description="Kopia Prometheus Exporter"
 
-# Install kopia and rclone (needed for rclone-based repositories)
+# Install kopia and rclone (needed for rclone-based repositories).
+# apt-get upgrade: pick up Debian security fixes newer than the base image.
 RUN apt-get update && \
+    apt-get upgrade -y && \
     apt-get install -y --no-install-recommends curl gnupg ca-certificates unzip && \
     curl -s https://kopia.io/signing-key | gpg --dearmor -o /usr/share/keyrings/kopia-keyring.gpg && \
     echo "deb [signed-by=/usr/share/keyrings/kopia-keyring.gpg] http://packages.kopia.io/apt/ stable main" > /etc/apt/sources.list.d/kopia.list && \
