@@ -1,5 +1,6 @@
+import re
 from datetime import datetime, timezone
-from typing import Tuple
+from typing import Dict, Tuple
 from prometheus_client import (
     CollectorRegistry,
     Gauge,
@@ -7,6 +8,11 @@ from prometheus_client import (
     push_to_gateway,
     start_http_server,
 )
+
+
+def parse_rfc3339(ts: str) -> datetime:
+    # kopia writes nanoseconds; datetime.fromisoformat takes at most microseconds
+    return datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", ts))
 
 
 def to_struct_time(ts: str) -> datetime:
@@ -59,6 +65,38 @@ class Metrics:
             ["host", "path", "user"],
             registry=self.registry,
         )
+
+        self.maintenance_success_gauge = Gauge(
+            "kopia_maintenance_last_run_success",
+            "1 if the latest run of the maintenance task succeeded, else 0",
+            ["task"],
+            registry=self.registry,
+        )
+        self.maintenance_run_time_gauge = Gauge(
+            "kopia_maintenance_last_run_timestamp_seconds",
+            "End time of the latest run of the maintenance task",
+            ["task"],
+            registry=self.registry,
+        )
+        self.maintenance_success_time_gauge = Gauge(
+            "kopia_maintenance_last_success_timestamp_seconds",
+            "End time of the latest successful run of the maintenance task (among the runs kopia keeps)",
+            ["task"],
+            registry=self.registry,
+        )
+
+    def update_maintenance(self, info: Dict):
+        runs = (info.get("schedule") or {}).get("runs") or {}
+        for task, task_runs in runs.items():
+            if not task_runs:
+                continue
+            latest = task_runs[0]
+            self.maintenance_success_gauge.labels(task=task).set(1 if latest.get("success") else 0)
+            self.maintenance_run_time_gauge.labels(task=task).set(parse_rfc3339(latest["end"]).timestamp())
+            for run in task_runs:
+                if run.get("success"):
+                    self.maintenance_success_time_gauge.labels(task=task).set(parse_rfc3339(run["end"]).timestamp())
+                    break
 
     def start_http_server(self, port: int):
         start_http_server(port, registry=self.registry)

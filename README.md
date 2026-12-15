@@ -205,6 +205,16 @@ kopia-exporter exports[metrics.py](src%2Fkopia_exporter%2Fmetrics.py) the follow
 
 These metrics are labeled with `host`, `path`, and `user` to identify the source of the backup.
 
+In server mode it also exports the repository maintenance state from `kopia maintenance info --json`,
+labeled with `task` (e.g. `snapshot-gc`, `full-rewrite-contents`, `full-delete-blobs`):
+
+- `kopia_maintenance_last_run_success`: 1 if the latest run of the task succeeded, else 0
+- `kopia_maintenance_last_run_timestamp_seconds`: end time of the latest run
+- `kopia_maintenance_last_success_timestamp_seconds`: end time of the latest successful run kopia still remembers
+
+A failing full-maintenance task stops the later steps, so unused data is never deleted from the storage.
+Alert on `kopia_maintenance_last_run_success == 0`.
+
 ## Requirements
 
 **Docker:**

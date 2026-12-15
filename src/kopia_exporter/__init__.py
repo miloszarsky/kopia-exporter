@@ -49,6 +49,22 @@ def refresh_data(config_file: str) -> List[Dict[str, any]]:
         logging.error(f"Output was: {error}")
 
 
+def refresh_maintenance(config_file: str):
+    command = "kopia maintenance info --json"
+    if config_file:
+        command += f" --config-file {config_file}"
+
+    result = subprocess.run(
+        command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
+    try:
+        return json.loads(result.stdout.decode("utf-8"))
+    except json.JSONDecodeError as e:
+        logging.error(f"Failed to decode maintenance JSON: {e}")
+        logging.error(f"Output was: {result.stderr.decode('utf-8')}")
+        return None
+
+
 # Example JSON data
 # data = [
 #     {
@@ -143,6 +159,10 @@ def server(port, config_file, refresh_interval):
         if data:
             for entry in data:
                 metrics.update_metrics(entry)
+
+        maintenance = refresh_maintenance(config_file)
+        if maintenance:
+            metrics.update_maintenance(maintenance)
 
         # Sleep for the specified refresh interval before the next update
         time.sleep(refresh_interval)
